@@ -2,6 +2,14 @@
 
 An open-source, offline-first Android toolkit for everyday use and infrastructure outages. Flutter keeps future desktop support possible. Android is the only supported target in the alpha series.
 
+## Version 0.4 (alpha) — offline knowledge library
+- Open **Knowledge** from the dashboard or Preparedness. A built-in emergency starter pack (6 sourced articles) is installed locally on first use; three optional ARK packs (12 further articles) can be downloaded from GitHub before losing internet access.
+- SQLite full-text search over titles, categories and article text, offline topic/pack filters, bookmarks, adjustable text size and source/licence information on every article.
+- Download optional ARK packs explicitly, import local `.arkpack` files, or remove downloaded packs. Imports are atomic and build a native SQLite FTS4 index; duplicates are rejected. Plain-text article rendering does not execute scripts or load images or web pages.
+- [Pack format, downloads and Wikipedia extraction instructions](knowledge/README.md). Each pack is limited to 64 MiB/20,000 articles. An independent Kiwix reader is required for ZIM archives; the catalog links open externally. Full Wikipedia text imports are possible only with prior offline extraction/conversion and sufficient local storage; large-scale imports have not been tested.
+- ARK starter material is short editorial reference material, not full official manuals or professionally reviewed guidance. Imported claims and rights are not verified. Keep paper copies of essential references. For emergencies follow appropriate local authority guidance.
+- Knowledge databases (including bookmarks) are device-local and not included in the existing records backup. Keep original packs for reinstalls. Internet permission supports explicit GitHub downloads; reading and searching installed text do not use the network.
+
 ## Version 0.3.1 (alpha) — offline navigation
 - Open World map and tap the compass icon. Enable GPS and compass to request precise location permission. This uses Android's GPS provider, not an online location service. A cold satellite fix can take time; indoors it may be unavailable. Magnetic compass readings need an appropriate sensor and calibration, and differ from true bearings.
 - Save the map centre or a recent satellite fix as a named waypoint (water, shelter, medical, supplies, meeting point or general). Waypoints and the last planned route are saved locally and drawn on the map. Show a waypoint or recent GPS position by centring the map.
@@ -41,7 +49,7 @@ No network service, account or subscription is required for these tools. The app
 After a successful GitHub Actions run, check **Releases** for an alpha APK and checksum. Alternatively, open the repository's **Actions** tab, choose the latest successful *Build Android APK* run, and download the **ARK-android-alpha** artifact. Extract its ZIP, then install `app-release.apk` on Android. Android may request permission to install from that source. This test build uses Flutter's generated debug signing configuration, so it is not suitable for production distribution or guaranteed in-place upgrades; export a backup before reinstalling.
 
 ## Build locally (optional)
-Install Flutter 3.32.8, Java 17 and the Android SDK. The workflow generates the platform scaffold reproducibly, overlays the tracked Dart source and runs analysis, tests and a build. To reproduce it: create a temporary Flutter project with `flutter create --platforms=android --org io.github.connormkelly48netizen --project-name ark_survival --no-pub ark_project`, replace that project's `lib`, `test`, `pubspec.yaml` and `analysis_options.yaml` with the repository versions, apply the label and backup configuration from the workflow, run `python3 /path/to/repository/scripts/prepare_map_assets.py` from the generated project, then `flutter pub get`, `flutter analyze`, `flutter test` and `flutter build apk --release`.
+Install Flutter 3.32.8, Java 21 and the Android SDK. The workflow generates the platform scaffold reproducibly, overlays the tracked Dart source and runs analysis, tests and a build. To reproduce it: create a temporary Flutter project with `flutter create --platforms=android --org io.github.connormkelly48netizen --project-name ark_survival --no-pub ark_project`, replace that project's `lib`, `test`, `pubspec.yaml` and `analysis_options.yaml` with the repository versions, apply the Android Gradle, SDK, native Kotlin overlay, permission and label configuration from the workflow; copy `knowledge/starter.arkpack` into `assets/knowledge/`, run `python3 /path/to/repository/scripts/prepare_map_assets.py` from the generated project, then `flutter pub get`, `flutter analyze`, `flutter test` and `flutter build apk --release`.
 
 ## Privacy and limitations
 Record data is stored in app-local preferences; imported documents are saved in the app’s local documents directory; it is **not encrypted by ARK**. The emergency profile and exported JSON may contain sensitive information. Do not upload backups, credentials, signing keys or private data to this public repository. Cloud auto-backup is disabled in the generated Android manifest. Device transfers may behave differently by OS/device. Export an independent JSON backup and each library file before uninstalling. The records backup does not include library files. A phone still requires electricity; actual emergency plans need non-digital alternatives.
@@ -49,8 +57,8 @@ Record data is stored in app-local preferences; imported documents are saved in 
 ## Roadmap
 1. Test on real Android hardware, add secure storage and durable release signing.
 2. Everyday tools (calendar, PDF/text reader, scientific calculator, clock) — implemented in 0.2; physical-device verification pending.
-3. World vector maps and offline navigation — implemented in 0.3/0.3.1; physical-device verification pending. Licensed offline knowledge packs follow.
-4. Local AI with searchable verified reference sources.
+3. World vector maps and offline navigation — implemented in 0.3/0.3.1; physical-device verification pending. Offline knowledge packs implemented in 0.4; complete real-device verification pending.
+4. Offline knowledge packs — implemented in 0.4; local AI with source-grounded answers follows.
 5. Peer-to-peer communication, reliable backups and Windows support.
 
 MIT licensed. See LICENSE. Dependencies have their own licences.

@@ -1,5 +1,5 @@
 name: ark_survival
-version: 0.3.1+4
+version: 0.4.0+5
 publish_to: none
 description: Offline-first everyday and emergency toolkit.
 environment:
@@ -22,3 +22,4 @@ flutter:
     - assets/maps/
     - assets/maps/fonts/
     - "assets/maps/fonts/Noto Sans Regular/"
+    - assets/knowledge/

@@ -34,11 +34,15 @@ jobs:
           sed -i 's/id("com.android.application") version "[^"]*"/id("com.android.application") version "8.10.1"/' "$RUNNER_TEMP/ark_project/android/settings.gradle.kts"
           sed -i 's/gradle-[0-9.]*-all.zip/gradle-8.11.1-all.zip/;s/gradle-[0-9.]*-bin.zip/gradle-8.11.1-bin.zip/' "$RUNNER_TEMP/ark_project/android/gradle/wrapper/gradle-wrapper.properties"
           sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 36/;s/ndkVersion = flutter.ndkVersion/ndkVersion = "28.1.13356709"/;s/minSdk = flutter.minSdkVersion/minSdk = 23/' "$RUNNER_TEMP/ark_project/android/app/build.gradle.kts"
-          cp "$GITHUB_WORKSPACE/android_overlay/MainActivity.kt" "$RUNNER_TEMP/ark_project/android/app/src/main/kotlin/io/github/connormkelly48netizen/ark_survival/MainActivity.kt"
-          sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />' "$RUNNER_TEMP/ark_project/android/app/src/main/AndroidManifest.xml"
+          cp "$GITHUB_WORKSPACE"/android_overlay/*.kt "$RUNNER_TEMP/ark_project/android/app/src/main/kotlin/io/github/connormkelly48netizen/ark_survival/"
+          mkdir -p "$RUNNER_TEMP/ark_project/assets/knowledge"
+          cp "$GITHUB_WORKSPACE/knowledge/starter.arkpack" "$RUNNER_TEMP/ark_project/assets/knowledge/"
+          sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.INTERNET" />' "$RUNNER_TEMP/ark_project/android/app/src/main/AndroidManifest.xml"
       - name: Prepare offline world vectors and map fonts
         working-directory: ${{ runner.temp }}/ark_project
         run: python3 "$GITHUB_WORKSPACE/scripts/prepare_map_assets.py"
+      - name: Validate bundled and optional knowledge packs
+        run: python3 scripts/build_knowledge_pack.py validate knowledge/*.arkpack
       - name: Resolve dependencies and check code
         working-directory: ${{ runner.temp }}/ark_project
         run: |
@@ -72,8 +76,8 @@ jobs:
         run: |
           mv release/app-release.apk release/ARK-android-alpha.apk
           (cd release && sha256sum ARK-android-alpha.apk > SHA256SUMS.txt)
-          gh release create "v0.3.1-alpha.${GITHUB_RUN_NUMBER}" \
+          gh release create "v0.4.0-alpha.${GITHUB_RUN_NUMBER}" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "ARK 0.3.1 alpha — build ${GITHUB_RUN_NUMBER}" \
+            --title "ARK 0.4.0 alpha — build ${GITHUB_RUN_NUMBER}" \
             --notes "Experimental Android build. Automated tests passed; not yet verified on physical hardware. Test-signed; export your data before reinstalling. See README for privacy and feature limitations." \
             release/ARK-android-alpha.apk release/SHA256SUMS.txt

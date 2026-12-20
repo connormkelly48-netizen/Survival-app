@@ -28,6 +28,7 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        KnowledgeBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler { call, result ->
