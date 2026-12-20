@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 import 'map_pack.dart';
+import 'navigation_model.dart';
 
 // Local-only style. Vector geometry is rendered at the current display resolution.
-String worldStyle(Directory data,{File? pack,MapPackInfo? info}) {
+String worldStyle(Directory data,{File? pack,MapPackInfo? info,NavigationData? navigation}) {
   String local(String file)=>File('${data.path}/$file').uri.toString();
   final sources=<String,dynamic>{
     'countries':{'type':'geojson','data':local('countries.geojson'),'maxzoom':12},
@@ -41,6 +42,14 @@ String worldStyle(Directory data,{File? pack,MapPackInfo? info}) {
     {'id':'city-labels','type':'symbol','source':'cities','minzoom':3.5,'maxzoom':11,'filter':['<=',['get','rank'],5],'layout':{'text-field':['get','name'],'text-font':['Noto Sans Regular'],'text-size':11,'text-offset':[0,0.7],'text-anchor':'top'},'paint':{'text-color':'#dfe9df','text-halo-color':'#213b2d','text-halo-width':1.2}},
     {'id':'city-labels-local','type':'symbol','source':'cities','minzoom':6,'maxzoom':12,'filter':['>',['get','rank'],5],'layout':{'text-field':['get','name'],'text-font':['Noto Sans Regular'],'text-size':11},'paint':{'text-color':'#dfe9df','text-halo-color':'#213b2d','text-halo-width':1.2}},
   ]);
+  if(navigation!=null){
+    sources['navigation']={'type':'geojson','data':navigation.geojson};
+    layers.addAll([
+      {'id':'planned-route','type':'line','source':'navigation','filter':['==',['geometry-type'],'LineString'],'paint':{'line-color':'#ffd37a','line-width':4,if(navigation.routeMode.startsWith('Direct'))'line-dasharray':[2,2]}},
+      {'id':'waypoints','type':'circle','source':'navigation','filter':['==',['geometry-type'],'Point'],'paint':{'circle-radius':6,'circle-color':'#9ce4ad','circle-stroke-width':2,'circle-stroke-color':'#142c3d'}},
+      {'id':'waypoint-names','type':'symbol','source':'navigation','filter':['==',['geometry-type'],'Point'],'layout':{'text-font':['Noto Sans Regular'],'text-field':['get','name'],'text-offset':[0,1.1],'text-anchor':'top','text-size':12},'paint':{'text-color':'#f9f9e9','text-halo-color':'#1c2922','text-halo-width':1.5}}
+    ]);
+  }
   final glyphBase=Directory('${data.path}/fonts').uri.toString();
   return jsonEncode({'version':8,'name':'ARK offline world','glyphs':'$glyphBase{fontstack}/{range}.pbf','sources':sources,'layers':layers});
 }

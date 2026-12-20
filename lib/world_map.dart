@@ -7,13 +7,16 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'map_pack.dart';
 import 'map_style.dart';
+import 'navigation_model.dart';
+import 'navigation_panel.dart';
 
 class WorldMapPanel extends StatefulWidget {
   const WorldMapPanel({super.key});
   @override State<WorldMapPanel> createState()=>_WorldMapPanelState();
 }
 class _WorldMapPanelState extends State<WorldMapPanel> {
-  Directory? data,packDir;
+  Directory? data,packDir,navDir;
+  NavigationData navigation=NavigationData();
   File? pack;MapPackInfo? info;
   bool initialLoading=true,importing=false;
   String? error,style;
@@ -27,6 +30,9 @@ class _WorldMapPanelState extends State<WorldMapPanel> {
       final storage=await getApplicationDocumentsDirectory();
       final mapDir=Directory('${storage.path}/world-v1');await mapDir.create(recursive:true);
       final downloads=Directory('${storage.path}/map-packs');await downloads.create(recursive:true);
+      final nav=Directory('${storage.path}/navigation');await nav.create(recursive:true);
+      final saved=File('${nav.path}/navigation.json');
+      if(await saved.exists()){try{navigation=NavigationData.decode(await saved.readAsString());}catch(_){/* Keep map available. */}}
       final manifest=await AssetManifest.loadFromAssetBundle(rootBundle);
       final assets=manifest.listAssets().where((name)=>name.startsWith('assets/maps/')&&!name.endsWith('/')).toList();
       if(!assets.contains('assets/maps/countries.geojson'))throw StateError('Bundled world vectors are missing.');
@@ -54,10 +60,10 @@ class _WorldMapPanelState extends State<WorldMapPanel> {
       File? restored;MapPackInfo? restoredInfo;String? warning;
       if(await imported.exists()) {try{restoredInfo=await inspectMapPack(imported);restored=imported;}catch(_){warning='Saved detail archive could not be opened. The bundled world overview is still available.';}}
       if(!mounted)return;
-      setState((){data=mapDir;packDir=downloads;pack=restored;info=restoredInfo;style=worldStyle(mapDir,pack:restored,info:restoredInfo);initialLoading=false;error=warning;});
+      setState((){data=mapDir;packDir=downloads;navDir=nav;pack=restored;info=restoredInfo;style=worldStyle(mapDir,pack:restored,info:restoredInfo,navigation:navigation);initialLoading=false;error=warning;});
     }catch(e){if(mounted)setState((){error='Could not prepare offline map: $e';initialLoading=false;});}
   }
-  void reloadStyle(){if(data==null)return;controller=null;style=worldStyle(data!,pack:pack,info:info);styleVersion++;}
+  void reloadStyle(){if(data==null)return;controller=null;style=worldStyle(data!,pack:pack,info:info,navigation:navigation);styleVersion++;}
   void message(String text){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(text)));}
   Future<void> importPack() async {
     if(importing||packDir==null)return;
@@ -99,6 +105,14 @@ class _WorldMapPanelState extends State<WorldMapPanel> {
     final target=LatLng((city['lat'] as num).toDouble(),(city['lon'] as num).toDouble());
     await controller?.animateCamera(CameraUpdate.newLatLngZoom(target,info==null?7:12));
   }
+  Future<void> openNavigation() async {
+    if(navDir==null)return;
+    final current=controller?.cameraPosition??camera;
+    final point=await Navigator.push<NavPoint>(context,MaterialPageRoute(builder:(_)=>NavigationPanel(data:navigation,directory:navDir!,center:NavPoint(current.target.latitude,current.target.longitude))));
+    if(!mounted)return;
+    if(point!=null)camera=CameraPosition(target:LatLng(point.lat,point.lon),zoom:info==null?9:15);
+    setState(reloadStyle);
+  }
   void reset()=>controller?.animateCamera(CameraUpdate.newCameraPosition(const CameraPosition(target:LatLng(15,0),zoom:1.0)));
   Future<void> archiveDetails() async {
     if(!mounted)return;
@@ -112,7 +126,7 @@ class _WorldMapPanelState extends State<WorldMapPanel> {
     if(initialLoading)return const Center(child:Column(mainAxisSize:MainAxisSize.min,children:[CircularProgressIndicator(),SizedBox(height:12),Text('Preparing offline world map…')]));
     if(style==null)return Center(child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error??'World map unavailable.'),TextButton(onPressed:(){setState(()=>initialLoading=true);prepare();},child:const Text('Retry'))])));
     return Column(children:[
-      Material(color:Theme.of(context).colorScheme.surface,child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(info==null?'World overview':'Detailed vector archive',style:Theme.of(context).textTheme.titleSmall),Text(info==null?'Built in · offline':'Local · source zoom ${info!.minZoom}–${info!.maxZoom}',style:Theme.of(context).textTheme.bodySmall)])),IconButton(tooltip:'Find city',onPressed:showSearch,icon:const Icon(Icons.search)),PopupMenuButton<String>(tooltip:'Map files',onSelected:(v){if(v=='import'){importPack();}else if(v=='remove'){removePack();}else{archiveDetails();}},itemBuilder:(_)=>[PopupMenuItem(value:'import',enabled:!importing,child:Text(pack==null?'Import detailed PMTiles':'Replace map archive')),if(pack!=null)const PopupMenuItem(value:'remove',child:Text('Remove imported map')),const PopupMenuItem(value:'about',child:Text('Download & licensing info'))])]))),
+      Material(color:Theme.of(context).colorScheme.surface,child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(info==null?'World overview':'Detailed vector archive',style:Theme.of(context).textTheme.titleSmall),Text(info==null?'Built in · offline':'Local · source zoom ${info!.minZoom}–${info!.maxZoom}',style:Theme.of(context).textTheme.bodySmall)])),IconButton(tooltip:'GPS, compass and routes',onPressed:openNavigation,icon:const Icon(Icons.explore)),IconButton(tooltip:'Find city',onPressed:showSearch,icon:const Icon(Icons.search)),PopupMenuButton<String>(tooltip:'Map files',onSelected:(v){if(v=='import'){importPack();}else if(v=='remove'){removePack();}else{archiveDetails();}},itemBuilder:(_)=>[PopupMenuItem(value:'import',enabled:!importing,child:Text(pack==null?'Import detailed PMTiles':'Replace map archive')),if(pack!=null)const PopupMenuItem(value:'remove',child:Text('Remove imported map')),const PopupMenuItem(value:'about',child:Text('Download & licensing info'))])]))),
       if(importing)const LinearProgressIndicator(),if(error!=null)Padding(padding:const EdgeInsets.all(8),child:Text(error!,style:Theme.of(context).textTheme.bodySmall)),
       Expanded(child:Stack(children:[Positioned.fill(child:MapLibreMap(key:ValueKey(styleVersion),styleString:style!,initialCameraPosition:camera,onMapCreated:(c)=>controller=c,trackCameraPosition:true,onCameraIdle:(){final p=controller?.cameraPosition;if(p!=null)camera=p;},minMaxZoomPreference:const MinMaxZoomPreference(0,22),tiltGesturesEnabled:false,compassEnabled:true,myLocationEnabled:false)),Positioned(right:12,bottom:22,child:Column(children:[FloatingActionButton.small(heroTag:'map-in',tooltip:'Zoom in',onPressed:()=>controller?.animateCamera(CameraUpdate.zoomIn()),child:const Icon(Icons.add)),const SizedBox(height:8),FloatingActionButton.small(heroTag:'map-out',tooltip:'Zoom out',onPressed:()=>controller?.animateCamera(CameraUpdate.zoomOut()),child:const Icon(Icons.remove)),const SizedBox(height:8),FloatingActionButton.small(heroTag:'map-world',tooltip:'World view',onPressed:reset,child:const Icon(Icons.public))]))])),
       Material(color:Theme.of(context).colorScheme.surface,child:Padding(padding:const EdgeInsets.fromLTRB(12,6,12,8),child:Text(pack==null?'Natural Earth · vector overview · not street-level navigation':'Natural Earth · Protomaps · © OpenStreetMap contributors (ODbL)',style:Theme.of(context).textTheme.bodySmall))),

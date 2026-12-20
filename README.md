@@ -2,13 +2,22 @@
 
 An open-source, offline-first Android toolkit for everyday use and infrastructure outages. Flutter keeps future desktop support possible. Android is the only supported target in the alpha series.
 
+## Version 0.3.1 (alpha) — offline navigation
+- Open World map and tap the compass icon. Enable GPS and compass to request precise location permission. This uses Android's GPS provider, not an online location service. A cold satellite fix can take time; indoors it may be unavailable. Magnetic compass readings need an appropriate sensor and calibration, and differ from true bearings.
+- Save the map centre or a recent satellite fix as a named waypoint (water, shelter, medical, supplies, meeting point or general). Waypoints and the last planned route are saved locally and drawn on the map. Show a waypoint or recent GPS position by centring the map.
+- Plan a direct bearing or an offline walking-network route. Direct bearings do not account for obstacles. Network routes require importing an ARK walking graph separately; the displayed route joins snapped network endpoints, not the exact off-network start/end. No live rerouting or voice guidance. Check real access, conditions and safety; the graph is not a guarantee of walkability.
+- Create a walking graph on a PC: obtain a small local OSM XML extract (if using PBF, convert with osmium), then run `python3 scripts/build_walking_graph.py area.osm area.graph.json` and import the output in the navigation panel. The experimental graph supports up to 300,000 nodes and 25 MB; it omits some known access restrictions but does not model every crossing, conditional restriction, closure or hazard. OSM-derived data is ODbL and requires attribution.
+- GPS altitude is approximate ellipsoid height, not necessarily height above sea level. For local terrain elevation, import uncompressed SRTM-compatible 1° HGT tiles (1201×1201 or 3601×3601 samples) and sample the map centre or GPS. Only imported tiles are available. No elevation contours or profiles yet.
+- Sensors stop when leaving the panel or backgrounding the activity. No continuous location tracking or location upload. Waypoints are local and not part of record backups yet.
+- Android CI uses compile SDK 36, AGP 8.10.1, Gradle 8.11.1, NDK 28.1.13356709 and minimum Android API 23.
+
 ## Version 0.3 (alpha) — world vector map
 - Offline world overview from Natural Earth 1:10m data: country boundaries, lakes and cities.
 - Pan, pinch zoom, zoom buttons, world reset and offline city search. Geometry is vector-rendered, not a stretched image.
 - Import a local **Protomaps v4 MVT PMTiles v3** archive via the World map menu to display detailed roads, buildings, water and places where the archive provides them. One imported archive at a time; the bundled world overview remains available outside its coverage.
 - The built-in map is not a street map. Zooming further cannot create detail absent from the source. Full-world detailed archives can be around 120 GB, so check storage first. Regional extracts are practical alternatives.
 - Download compatible data before going offline: [Protomaps downloads](https://docs.protomaps.com/basemaps/downloads). Keep a copy outside the app if you intend to uninstall it. File picking may temporarily require additional storage. Map data must be on the device for offline use; source code stays on GitHub.
-- Natural Earth is public domain; optional OSM-derived data is ODbL; glyphs are Noto Sans under SIL OFL. Notices are bundled. No live location, routing, satellite imagery or in-app archive downloads yet.
+- Natural Earth is public domain; optional OSM-derived data is ODbL; glyphs are Noto Sans under SIL OFL. Notices are bundled. Satellite imagery and in-app archive downloads are not available.
 
 ## Version 0.2 (alpha) — everyday tools
 - Offline monthly calendar, dated events and upcoming agenda. No background reminders yet.
@@ -40,7 +49,7 @@ Record data is stored in app-local preferences; imported documents are saved in 
 ## Roadmap
 1. Test on real Android hardware, add secure storage and durable release signing.
 2. Everyday tools (calendar, PDF/text reader, scientific calculator, clock) — implemented in 0.2; physical-device verification pending.
-3. World vector maps — implemented in 0.3; physical-device verification pending. Licensed offline knowledge packs follow.
+3. World vector maps and offline navigation — implemented in 0.3/0.3.1; physical-device verification pending. Licensed offline knowledge packs follow.
 4. Local AI with searchable verified reference sources.
 5. Peer-to-peer communication, reliable backups and Windows support.
 
