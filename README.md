@@ -2,6 +2,14 @@
 
 An open-source, offline-first Android toolkit for everyday use and infrastructure outages. Flutter keeps future desktop support possible. Android is the only supported target in the alpha series.
 
+## Version 0.3 (alpha) — world vector map
+- Offline world overview from Natural Earth 1:10m data: country boundaries, lakes and cities.
+- Pan, pinch zoom, zoom buttons, world reset and offline city search. Geometry is vector-rendered, not a stretched image.
+- Import a local **Protomaps v4 MVT PMTiles v3** archive via the World map menu to display detailed roads, buildings, water and places where the archive provides them. One imported archive at a time; the bundled world overview remains available outside its coverage.
+- The built-in map is not a street map. Zooming further cannot create detail absent from the source. Full-world detailed archives can be around 120 GB, so check storage first. Regional extracts are practical alternatives.
+- Download compatible data before going offline: [Protomaps downloads](https://docs.protomaps.com/basemaps/downloads). Keep a copy outside the app if you intend to uninstall it. File picking may temporarily require additional storage. Map data must be on the device for offline use; source code stays on GitHub.
+- Natural Earth is public domain; optional OSM-derived data is ODbL; glyphs are Noto Sans under SIL OFL. Notices are bundled. No live location, routing, satellite imagery or in-app archive downloads yet.
+
 ## Version 0.2 (alpha) — everyday tools
 - Offline monthly calendar, dated events and upcoming agenda. No background reminders yet.
 - Local document library: import PDFs up to 50 MB and UTF-8 TXT/Markdown up to 1 MB; read, search by filename, export or remove saved copies. Markdown is displayed as plain text; PDFs have page navigation and zoom.
@@ -18,13 +26,13 @@ An open-source, offline-first Android toolkit for everyday use and infrastructur
 - JSON backup and restore, using the device's file picker.
 - Dark dashboard and optional black, low-power appearance (not system battery management).
 
-No network service, account or subscription is required for these tools. The app has no AI, offline maps, communications, media player, system alarms or launcher yet. These are future milestones, not simulated functionality. Do not rely on an untested alpha for emergencies.
+No network service, account or subscription is required for these tools. The app has no AI, communications, media player, system alarms or launcher yet. These are future milestones, not simulated functionality. Do not rely on an untested alpha for emergencies.
 
 ## Android installation
 After a successful GitHub Actions run, check **Releases** for an alpha APK and checksum. Alternatively, open the repository's **Actions** tab, choose the latest successful *Build Android APK* run, and download the **ARK-android-alpha** artifact. Extract its ZIP, then install `app-release.apk` on Android. Android may request permission to install from that source. This test build uses Flutter's generated debug signing configuration, so it is not suitable for production distribution or guaranteed in-place upgrades; export a backup before reinstalling.
 
 ## Build locally (optional)
-Install Flutter 3.32.8, Java 17 and the Android SDK. The workflow generates the platform scaffold reproducibly, overlays the tracked Dart source and runs analysis, tests and a build. To reproduce it: create a temporary Flutter project with `flutter create --platforms=android --org io.github.connormkelly48netizen --project-name ark_survival --no-pub ark_project`, replace that project's `lib`, `test`, `pubspec.yaml` and `analysis_options.yaml` with the repository versions, apply the label and backup configuration from the workflow, run `flutter pub get`, `flutter analyze`, `flutter test` and `flutter build apk --release`.
+Install Flutter 3.32.8, Java 17 and the Android SDK. The workflow generates the platform scaffold reproducibly, overlays the tracked Dart source and runs analysis, tests and a build. To reproduce it: create a temporary Flutter project with `flutter create --platforms=android --org io.github.connormkelly48netizen --project-name ark_survival --no-pub ark_project`, replace that project's `lib`, `test`, `pubspec.yaml` and `analysis_options.yaml` with the repository versions, apply the label and backup configuration from the workflow, run `python3 /path/to/repository/scripts/prepare_map_assets.py` from the generated project, then `flutter pub get`, `flutter analyze`, `flutter test` and `flutter build apk --release`.
 
 ## Privacy and limitations
 Record data is stored in app-local preferences; imported documents are saved in the app’s local documents directory; it is **not encrypted by ARK**. The emergency profile and exported JSON may contain sensitive information. Do not upload backups, credentials, signing keys or private data to this public repository. Cloud auto-backup is disabled in the generated Android manifest. Device transfers may behave differently by OS/device. Export an independent JSON backup and each library file before uninstalling. The records backup does not include library files. A phone still requires electricity; actual emergency plans need non-digital alternatives.
@@ -32,7 +40,7 @@ Record data is stored in app-local preferences; imported documents are saved in 
 ## Roadmap
 1. Test on real Android hardware, add secure storage and durable release signing.
 2. Everyday tools (calendar, PDF/text reader, scientific calculator, clock) — implemented in 0.2; physical-device verification pending.
-3. Licensed map and knowledge packs.
+3. World vector maps — implemented in 0.3; physical-device verification pending. Licensed offline knowledge packs follow.
 4. Local AI with searchable verified reference sources.
 5. Peer-to-peer communication, reliable backups and Windows support.
 

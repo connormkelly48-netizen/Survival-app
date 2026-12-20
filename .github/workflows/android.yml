@@ -30,6 +30,9 @@ jobs:
           sed -i 's/android:label="ark_survival"/android:label="ARK"/' "$RUNNER_TEMP/ark_project/android/app/src/main/AndroidManifest.xml"
           # Avoid Android cloud auto-backup of sensitive local records for this prototype.
           sed -i 's/android:label="ARK"/android:label="ARK" android:allowBackup="false"/' "$RUNNER_TEMP/ark_project/android/app/src/main/AndroidManifest.xml"
+      - name: Prepare offline world vectors and map fonts
+        working-directory: ${{ runner.temp }}/ark_project
+        run: python3 "$GITHUB_WORKSPACE/scripts/prepare_map_assets.py"
       - name: Resolve dependencies and check code
         working-directory: ${{ runner.temp }}/ark_project
         run: |
@@ -63,8 +66,8 @@ jobs:
         run: |
           mv release/app-release.apk release/ARK-android-alpha.apk
           (cd release && sha256sum ARK-android-alpha.apk > SHA256SUMS.txt)
-          gh release create "v0.2.0-alpha.${GITHUB_RUN_NUMBER}" \
+          gh release create "v0.3.0-alpha.${GITHUB_RUN_NUMBER}" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "ARK 0.2.0 alpha — build ${GITHUB_RUN_NUMBER}" \
+            --title "ARK 0.3.0 alpha — build ${GITHUB_RUN_NUMBER}" \
             --notes "Experimental Android build. Automated tests passed; not yet verified on physical hardware. Test-signed; export your data before reinstalling. See README for privacy and feature limitations." \
             release/ARK-android-alpha.apk release/SHA256SUMS.txt
