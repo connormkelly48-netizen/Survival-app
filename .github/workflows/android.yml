@@ -1,0 +1,42 @@
+name: Build Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flutter 3.32.8
+        run: |
+          git clone --depth 1 --branch 3.32.8 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Generate Android scaffold
+        run: |
+          flutter config --no-analytics
+          flutter create --platforms=android --org io.github.connormkelly48netizen --project-name ark_survival --no-pub "$RUNNER_TEMP/ark_project"
+          rm -rf "$RUNNER_TEMP/ark_project/lib" "$RUNNER_TEMP/ark_project/test"
+          cp -r lib test pubspec.yaml analysis_options.yaml "$RUNNER_TEMP/ark_project/"
+          sed -i 's/android:label="ark_survival"/android:label="ARK"/' "$RUNNER_TEMP/ark_project/android/app/src/main/AndroidManifest.xml"
+          # Avoid Android cloud auto-backup of sensitive local records for this prototype.
+          sed -i 's/android:label="ARK"/android:label="ARK" android:allowBackup="false"/' "$RUNNER_TEMP/ark_project/android/app/src/main/AndroidManifest.xml"
+      - name: Resolve dependencies and check code
+        working-directory: ${{ runner.temp }}/ark_project
+        run: |
+          flutter pub get
+          dart format lib test
+          flutter analyze --no-fatal-infos
+          flutter test
+      - name: Build test APK
+        working-directory: ${{ runner.temp }}/ark_project
+        run: flutter build apk --release
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ARK-android-alpha
+          path: ${{ runner.temp }}/ark_project/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
