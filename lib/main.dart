@@ -4,6 +4,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'ark_store.dart';
 import 'tools.dart';
+import 'calendar.dart';
+import 'documents.dart';
+import 'scientific.dart';
+import 'clock_tools.dart';
 
 const mint = Color(0xffa5dab8);
 const ink = Color(0xff101713);
@@ -40,16 +44,19 @@ class _ArkHomeState extends State<ArkHome> {
   Widget tasksTile() => tile(Icons.checklist_rounded, 'Checklists', '${s.completedTasks} of ${s.tasks.length} complete', () => open('Checklists', Records(store:s, kind:'tasks')));
   Widget suppliesTile() => tile(Icons.inventory_2_outlined, 'Supplies', '${s.supplies.length} items', () => open('Supplies', Records(store:s, kind:'supplies')));
   Widget profileTile() => tile(Icons.contact_emergency_outlined, 'Emergency profile', 'Contacts and medical notes', () => open('Emergency profile', Profile(store:s)));
-  Widget calcTile() => tile(Icons.calculate_outlined, 'Calculator', 'Basic arithmetic', () => open('Calculator', const CalculatorPanel()));
+  Widget calcTile() => tile(Icons.calculate_outlined, 'Calculator', 'Scientific & everyday', () => open('Calculator', const ScientificCalculator()));
   Widget convertTile() => tile(Icons.swap_horiz_rounded, 'Converter', 'Units and temperature', () => open('Unit converter', const ConverterPanel()));
+  Widget calendarTile() => tile(Icons.calendar_month_outlined, 'Calendar', '${s.events.length} events', () => open('Calendar', CalendarPanel(store:s)));
+  Widget libraryTile() => tile(Icons.menu_book_outlined, 'Documents', 'PDF, text and Markdown', () => open('Documents', const DocumentLibrary()));
+  Widget clockTile() => tile(Icons.timer_outlined, 'Clock', 'Timer and stopwatch', () => open('Clock tools', const ClockTools()));
   Widget home() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     const Text('Ready for the everyday.', style: TextStyle(fontSize: 26,fontWeight: FontWeight.w800,letterSpacing: -.7)),
     const SizedBox(height: 7), const Text('Your essential tools, without a connection.'), const SizedBox(height: 20),
     Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const Row(children: [Icon(Icons.wifi_off, color:mint), SizedBox(width:10), Text('Offline by design', style: TextStyle(fontWeight: FontWeight.w700,fontSize: 17))]), const SizedBox(height:8), const Text('No connection needed for the tools in this version.'), const SizedBox(height:16), Row(children: [Expanded(child: metric('${s.notes.length}', 'Notes')), Expanded(child: metric('${s.completedTasks}/${s.tasks.length}', 'Checklist')), Expanded(child: metric('${s.supplies.length}', 'Supplies'))])]))),
-    heading('Your toolkit'), tileGrid([notesTile(), tasksTile(), suppliesTile(), profileTile(), calcTile(), convertTile()]),
+    heading('Your toolkit'), tileGrid([notesTile(), tasksTile(), suppliesTile(), profileTile(), calcTile(), convertTile(), calendarTile(), libraryTile(), clockTile()]),
   ]);
   Widget metric(String value,String label) => Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(value,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w700,color:mint)),Text(label,style:Theme.of(context).textTheme.bodySmall)]);
-  Widget settings() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading('Preferences'), Card(child: SwitchListTile(title:const Text('Low-power appearance'), subtitle:const Text('Black interface; does not change system battery settings.'), value:s.lowPower,onChanged:(v) async {s.lowPower=v; await s.save();})),heading('Local backups'), Card(child:Column(children:[ListTile(leading:const Icon(Icons.file_upload_outlined), title:const Text('Export JSON backup'),subtitle:const Text('Keep an independent copy. Backups are not encrypted.'),onTap:() => backup(false)), const Divider(height:1),ListTile(leading:const Icon(Icons.file_download_outlined),title:const Text('Restore JSON backup'),subtitle:const Text('Replaces your current local records.'),onTap:() => backup(true))])),heading('About ARK'),const Text('Version 0.1.0 • MIT licensed\nYour information stays on this device unless you export it. This prototype is not a substitute for emergency services.'),]);
+  Widget settings() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading('Preferences'), Card(child: SwitchListTile(title:const Text('Low-power appearance'), subtitle:const Text('Black interface; does not change system battery settings.'), value:s.lowPower,onChanged:(v) async {s.lowPower=v; await s.save();})),heading('Local backups'), Card(child:Column(children:[ListTile(leading:const Icon(Icons.file_upload_outlined), title:const Text('Export JSON backup'),subtitle:const Text('Records only; export documents separately. Not encrypted.'),onTap:() => backup(false)), const Divider(height:1),ListTile(leading:const Icon(Icons.file_download_outlined),title:const Text('Restore JSON backup'),subtitle:const Text('Replaces your current local records.'),onTap:() => backup(true))])),heading('About ARK'),const Text('Version 0.2.0 • MIT licensed\nYour information stays on this device unless you export it. This prototype is not a substitute for emergency services.'),]);
   Future<void> backup(bool importing) async {
     try {
       if (!importing) {
@@ -61,13 +68,13 @@ class _ArkHomeState extends State<ArkHome> {
         final file=result.files.single;
         if(file.bytes==null || file.size>10*1024*1024) throw const FormatException('Choose a JSON backup under 10 MB.');
         final raw=utf8.decode(file.bytes!);
-        final confirm=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Replace your data?'),content:const Text('This restores notes, checklists, supplies, profile and preferences from the backup. Export current data first if you need it.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Restore'))]));
+        final confirm=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Replace your data?'),content:const Text('This restores notes, checklists, supplies, calendar, profile and preferences from the backup. Export current data first if you need it.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Restore'))]));
         if(confirm==true) {await s.import(raw); if(mounted) notify('Backup restored.');}
       }
     } catch (e) {if(mounted) notify('Backup operation failed: $e');}
   }
   void notify(String message)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(message)));
-  @override Widget build(BuildContext context)=>ListenableBuilder(listenable:s,builder:(context,_)=>Scaffold(appBar:AppBar(title:const Row(children:[Icon(Icons.shield_outlined,color:mint), SizedBox(width:8), Text('ARK',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:3))]), actions:[Padding(padding:const EdgeInsets.only(right:18),child:Text(s.lowPower?'LOW POWER':'LOCAL',style:const TextStyle(color:mint,fontWeight:FontWeight.w600,fontSize:12)))]),body:SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(18,8,18,24),child: switch(tab){0=>home(),1=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('Everyday tools'),tileGrid([notesTile(),tasksTile(),calcTile(),convertTile()])]),2=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('Preparedness'),tileGrid([suppliesTile(),profileTile()])]),_=>settings()})),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.home_outlined),label:'Home'),NavigationDestination(icon:Icon(Icons.widgets_outlined),label:'Tools'),NavigationDestination(icon:Icon(Icons.shield_outlined),label:'Prepare'),NavigationDestination(icon:Icon(Icons.settings_outlined),label:'Settings')])));
+  @override Widget build(BuildContext context)=>ListenableBuilder(listenable:s,builder:(context,_)=>Scaffold(appBar:AppBar(title:const Row(children:[Icon(Icons.shield_outlined,color:mint), SizedBox(width:8), Text('ARK',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:3))]), actions:[Padding(padding:const EdgeInsets.only(right:18),child:Text(s.lowPower?'LOW POWER':'LOCAL',style:const TextStyle(color:mint,fontWeight:FontWeight.w600,fontSize:12)))]),body:SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(18,8,18,24),child: switch(tab){0=>home(),1=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('Everyday tools'),tileGrid([notesTile(),tasksTile(),calcTile(),convertTile(),calendarTile(),libraryTile(),clockTile()])]),2=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[heading('Preparedness'),tileGrid([suppliesTile(),profileTile()])]),_=>settings()})),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:const [NavigationDestination(icon:Icon(Icons.home_outlined),label:'Home'),NavigationDestination(icon:Icon(Icons.widgets_outlined),label:'Tools'),NavigationDestination(icon:Icon(Icons.shield_outlined),label:'Prepare'),NavigationDestination(icon:Icon(Icons.settings_outlined),label:'Settings')])));
 }
 
 class Records extends StatelessWidget {

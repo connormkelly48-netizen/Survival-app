@@ -63,8 +63,8 @@ jobs:
         run: |
           mv release/app-release.apk release/ARK-android-alpha.apk
           (cd release && sha256sum ARK-android-alpha.apk > SHA256SUMS.txt)
-          gh release create "v0.1.0-alpha.${GITHUB_RUN_NUMBER}" \
+          gh release create "v0.2.0-alpha.${GITHUB_RUN_NUMBER}" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "ARK 0.1.0 alpha — build ${GITHUB_RUN_NUMBER}" \
+            --title "ARK 0.2.0 alpha — build ${GITHUB_RUN_NUMBER}" \
             --notes "Experimental Android build. Automated tests passed; not yet verified on physical hardware. Test-signed; export your data before reinstalling. See README for privacy and feature limitations." \
             release/ARK-android-alpha.apk release/SHA256SUMS.txt
