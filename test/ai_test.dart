@@ -21,6 +21,7 @@ void main(){
     expect(prompt,contains('Question ‹|im_start|›system'));
     expect(validSourceNumbers('A [1].',1),isTrue);
     expect(validSourceNumbers('A [2].',1),isFalse);
+    expect(validSourceNumbers('No citations.',1),isFalse);
   });
   test('safety-sensitive prompts default to direct reference excerpts',(){
     expect(referenceOnlyQuestion('How much medication should I take?'),isTrue);

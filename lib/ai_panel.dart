@@ -125,7 +125,7 @@ class _AiPanelState extends State<AiPanel> with WidgetsBindingObserver {
     List<Map<String,dynamic>> sources=[];
     String answer='';bool generated=false;
     try{
-      if(terms.isNotEmpty()){
+      if(terms.isNotEmpty){
         final candidates=await knowledgeRows('retrieve',{'query':terms.join(' ')});
         sources=rankReferences(candidates,terms);
       }
