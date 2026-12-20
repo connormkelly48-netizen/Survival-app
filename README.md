@@ -2,6 +2,12 @@
 
 An open-source, offline-first Android toolkit for everyday use and infrastructure outages. Flutter keeps future desktop support possible. Android is the only supported target in the alpha series.
 
+## Version 0.5.1 (alpha) — AI model selection and diagnostics
+- Choose Compact (491 MB Qwen2.5 0.5B) or Balanced (1.12 GB [Qwen2.5 1.5B Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF), Apache-2.0) in Offline AI. Each is optional, independently installed, SHA-256 verified and removed; selecting one never downloads the other. Allow at least 650 MB or 1.45 GB free storage respectively, more for imports. Larger models may be slower and need more RAM; relative quality and speed are not verified.
+- A conservative available-RAM check (900 MiB Compact; 2200 MiB Balanced) and severe thermal-status check run before inference. These are heuristic guards, not guarantees against an OS kill or overheating.
+- Open the speedometer icon in Offline AI to run a local library lookup and a fixed fictional inventory generation test with a quantity and citation-format check. Diagnostics show elapsed, setup, prompt and generation timings, tokens/s, sampled process PSS, battery charge, temperature and thermal state where available. PSS is sampled once per second; charge change is a noisy whole-device measurement, not AI-specific energy consumption.
+- To test actual offline operation: install a model first, unplug the phone, enable airplane mode and turn Wi-Fi off, open Offline AI, choose the installed model, tap the speedometer and run both tests. Repeat for the other model if desired. Copy diagnostics to share results manually (no chat history). A single test cannot establish accuracy or battery life. No telemetry is uploaded. Physical hardware measurements are still pending.
+
 ## Version 0.5 (alpha) — local AI assistant
 - Open **Offline AI** on the dashboard or Preparedness. It searches installed knowledge packs on the device, ranks matching passages, and offers the full source article, attribution, and revision from each result.
 - Optional CPU-only generative inference uses [llama.cpp b6500](https://github.com/ggml-org/llama.cpp/tree/b6500) and the [Qwen2.5 0.5B Instruct Q4_K_M GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) model (about 491 MB, Apache-2.0 weights). Download in ARK or import that exact GGUF. The official file SHA-256 is checked before installation. No model weights are bundled or committed to GitHub.
@@ -67,6 +73,7 @@ Record data is stored in app-local preferences; imported documents are saved in 
 2. Everyday tools (calendar, PDF/text reader, scientific calculator, clock) — implemented in 0.2; physical-device verification pending.
 3. World vector maps and offline navigation — implemented in 0.3/0.3.1; physical-device verification pending. Offline knowledge packs implemented in 0.4; complete real-device verification pending.
 4. Offline knowledge packs implemented in 0.4; local AI with source retrieval in 0.5 (physical-device verification pending).
-5. Peer-to-peer communication, reliable backups and Windows support.
+5. Local AI model selection and diagnostics implemented in 0.5.1; physical-device verification pending.
+6. Peer-to-peer communication, reliable backups and Windows support.
 
 MIT licensed. See LICENSE. Dependencies have their own licences.

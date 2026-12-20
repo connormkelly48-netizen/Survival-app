@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'ai_diagnostics.dart';
 import 'ai_model.dart';
 import 'ai_retrieval.dart';
 import 'knowledge_panel.dart';
@@ -24,6 +26,7 @@ class _AiPanelState extends State<AiPanel> with WidgetsBindingObserver {
   final scroll=ScrollController();
   final replies=<AiReply>[];
   File? model;
+  AiModelSpec spec=compactModel;
   HttpClient? client;
   bool ready=false,engine=false,loading=true,installing=false,thinking=false,cancelled=false,referenceMode=false;
   String status='';
@@ -36,21 +39,35 @@ class _AiPanelState extends State<AiPanel> with WidgetsBindingObserver {
   Future<void> prepare()async{
     try{
       await ensureStarterInstalled();
-      final file=await localModel();
-      final installed=await modelPresent(file);
+      final prefs=await SharedPreferences.getInstance();
+      final selected=modelById(prefs.getString('ark_ai_model'));
+      final file=await localModel(selected);
+      final installed=await modelPresent(file,selected);
       final info=await aiChannel.invokeMapMethod<String,dynamic>('status')??{};
-      if(mounted)setState((){model=file;ready=installed;engine=info['available']==true;});
+      if(mounted)setState((){spec=selected;model=file;ready=installed;engine=info['available']==true;});
     }catch(e){if(mounted)setState(()=>status='Setup issue: $e');}
+    finally{if(mounted)setState(()=>loading=false);}
+  }
+  Future<void> selectModel(AiModelSpec chosen)async{
+    if(thinking||installing||loading||chosen==spec)return;
+    setState(()=>loading=true);
+    try{
+      final file=await localModel(chosen);
+      final exists=await modelPresent(file,chosen);
+      final prefs=await SharedPreferences.getInstance();
+      await prefs.setString('ark_ai_model',chosen.id);
+      if(mounted)setState((){spec=chosen;model=file;ready=exists;status='';});
+    }catch(e){if(mounted)setState(()=>status='Could not select model: $e');}
     finally{if(mounted)setState(()=>loading=false);}
   }
   Future<void> checkSpace()async{
     final info=await aiChannel.invokeMapMethod<String,dynamic>('status');
-    if((info?['freeBytes'] as num? ?? 0)<650000000)throw const FileSystemException('At least 650 MB of free space is needed (more if importing a cached copy).');
+    if((info?['freeBytes'] as num? ?? 0)<spec.freeBytes)throw FileSystemException('At least ${(spec.freeBytes/1000000).round()} MB of free space is needed (more if importing a cached copy).');
   }
   Future<void> install({required bool download})async{
     if(installing||thinking||model==null)return;
     if(download){
-      final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Download local AI model?'),content:const Text('Qwen2.5 0.5B Q4_K_M is about 491 MB. Use Wi-Fi if possible. It will be stored on this device and verified by SHA-256. No prompts are sent to the model host.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Download'))]));
+      final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Download local AI model?'),content:Text('${spec.name} (${spec.label}). Use Wi-Fi if possible. The file is stored on this device and verified by SHA-256. No prompts are sent to the model host.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Download'))]));
       if(yes!=true||!mounted)return;
     }
     setState((){installing=true;cancelled=false;bytes=0;total=0;status='Preparing model…';});
@@ -61,15 +78,15 @@ class _AiPanelState extends State<AiPanel> with WidgetsBindingObserver {
       if(await partial.exists())await partial.delete();
       if(download){
         client=HttpClient()..connectionTimeout=const Duration(seconds:25);
-        final req=await client!.getUrl(Uri.parse(aiModelUrl));req.maxRedirects=5;
+        final req=await client!.getUrl(Uri.parse(spec.url));req.maxRedirects=5;
         final response=await req.close().timeout(const Duration(seconds:60));
-        if(response.statusCode!=200||response.contentLength>aiMaxBytes||response.redirects.any((r)=>r.location.hasScheme&&r.location.scheme!='https'))throw const FormatException('Model host returned an unexpected response.');
-        total=response.contentLength>0?response.contentLength:491000000;
+        if(response.statusCode!=200||response.contentLength>spec.maxBytes||response.redirects.any((r)=>r.location.hasScheme&&r.location.scheme!='https'))throw const FormatException('Model host returned an unexpected response.');
+        total=response.contentLength>0?response.contentLength:spec.expectedBytes;
         sink=partial.openWrite();
         await for(final chunk in response.timeout(const Duration(seconds:60))){
           if(cancelled)throw const FormatException('Download cancelled.');
           bytes+=chunk.length;
-          if(bytes>aiMaxBytes)throw const FormatException('Download exceeds the model limit.');
+          if(bytes>spec.maxBytes)throw const FormatException('Download exceeds the model limit.');
           sink.add(chunk);
           if(mounted)setState(()=>status='Downloading model… ${(bytes/1000000).toStringAsFixed(0)} MB');
         }
@@ -78,12 +95,12 @@ class _AiPanelState extends State<AiPanel> with WidgetsBindingObserver {
         final picked=await FilePicker.platform.pickFiles(type:FileType.any,withData:false);
         if(picked==null||cancelled)return;
         final f=picked.files.single;
-        if(f.path==null||!f.name.toLowerCase().endsWith('.gguf')||f.size>aiMaxBytes)throw const FormatException('Choose the exact Qwen2.5 0.5B Q4_K_M GGUF.');
+        if(f.path==null||!f.name.toLowerCase().endsWith('.gguf')||f.size>spec.maxBytes)throw FormatException('Choose the exact ${spec.name} GGUF.');
         total=f.size;
         sink=partial.openWrite();
         await for(final chunk in File(f.path!).openRead()){
           if(cancelled)throw const FormatException('Import cancelled.');
-          bytes+=chunk.length;if(bytes>aiMaxBytes)throw const FormatException('Model exceeds size limit.');
+          bytes+=chunk.length;if(bytes>spec.maxBytes)throw const FormatException('Model exceeds size limit.');
           sink.add(chunk);
           if(mounted)setState(()=>status='Copying model… ${(bytes/1000000).toStringAsFixed(0)} MB');
         }
@@ -91,7 +108,7 @@ class _AiPanelState extends State<AiPanel> with WidgetsBindingObserver {
       }
       if(cancelled)return;
       if(mounted)setState(()=>status='Verifying model checksum…');
-      await verifyModel(partial);
+      await verifyModel(partial,spec);
       if(cancelled)return;
       await partial.rename(model!.path);
       if(mounted)setState((){ready=true;status='Model verified and installed. Available offline.';});
@@ -110,7 +127,7 @@ class _AiPanelState extends State<AiPanel> with WidgetsBindingObserver {
   }
   Future<void> remove()async{
     if(model==null||thinking||installing)return;
-    final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Remove AI model?'),content:const Text('Frees about 491 MB. The reference library still works. You can reinstall later.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Remove'))]));
+    final yes=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Remove AI model?'),content:Text('Removes ${spec.name} from this device. The reference library still works. You can reinstall later.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('Remove'))]));
     if(yes!=true||!mounted)return;
     try{if(await model!.exists())await model!.delete();if(mounted)setState((){ready=false;status='Model removed.';});}catch(e){if(mounted)setState(()=>status='Could not remove model: $e');}
   }
@@ -135,7 +152,8 @@ class _AiPanelState extends State<AiPanel> with WidgetsBindingObserver {
       else if(referenceMode||!ready||!engine){answer='Reference search results. The passages below are retrieved from your installed packs; no AI text was generated.';}
       else{
         setState(()=>status='Generating on this device…');
-        final result=await aiChannel.invokeMethod<String>('generate',{'prompt':buildGroundedPrompt(ask,sources),'tokens':widget.lowPower?96:224,'threads':widget.lowPower?1:2});
+        final response=await aiChannel.invokeMapMethod<String,dynamic>('generate',{'prompt':buildGroundedPrompt(ask,sources),'model':spec.id,'tokens':widget.lowPower?96:224,'threads':widget.lowPower?1:2});
+        final result=response?['answer'] as String?;
         if(cancelled||!mounted)return;
         if(result==null||result.trim().isEmpty||!validSourceNumbers(result,sources.length)){answer='The local model did not return a usable source-linked answer. Read the matching excerpts below.';}
         else{answer=result.trim();generated=true;}
@@ -154,8 +172,9 @@ class _AiPanelState extends State<AiPanel> with WidgetsBindingObserver {
     final disabled=thinking||installing;
     return Column(children:[
       Padding(padding:const EdgeInsets.fromLTRB(12,6,12,4),child:Card(child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Row(children:[const Icon(Icons.smart_toy_outlined),const SizedBox(width:8),Expanded(child:Text(ready&&engine?'Local AI ready':'Reference-only mode',style:Theme.of(context).textTheme.titleMedium)),IconButton(tooltip:'Clear session',onPressed:disabled?null:()=>setState(()=>replies.clear()),icon:const Icon(Icons.delete_sweep_outlined))]),
-        Text(ready?aiModelName:'Install Qwen2.5 (491 MB) for local generation. Search works without it.'),
+        Row(children:[const Icon(Icons.smart_toy_outlined),const SizedBox(width:8),Expanded(child:Text(ready&&engine?'Local AI ready':'Reference-only mode',style:Theme.of(context).textTheme.titleMedium)),IconButton(tooltip:'AI diagnostics',onPressed:disabled?null:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AiDiagnostics(spec:spec,installed:ready,lowPower:widget.lowPower))),icon:const Icon(Icons.speed)),IconButton(tooltip:'Clear session',onPressed:disabled?null:()=>setState(()=>replies.clear()),icon:const Icon(Icons.delete_sweep_outlined))]),
+        DropdownButton<AiModelSpec>(isExpanded:true,value:spec,items:aiModels.map((m)=>DropdownMenuItem(value:m,child:Text(m.label))).toList(),onChanged:disabled?null:(m){if(m!=null)selectModel(m);}),
+        Text(ready?spec.name:'Install selected model for local generation. Search works without it.'),
         if(!engine)const Text('Native AI engine unavailable; reference search is still usable.'),
         if(!ready)Wrap(spacing:8,children:[FilledButton.tonal(onPressed:disabled||!engine?null:()=>install(download:true),child:const Text('Download model')),OutlinedButton(onPressed:disabled||!engine?null:()=>install(download:false),child:const Text('Import GGUF'))])else
           Row(children:[Expanded(child:SwitchListTile(contentPadding:EdgeInsets.zero,title:const Text('Reference only'),value:referenceMode,onChanged:disabled?null:(v)=>setState(()=>referenceMode=v))),IconButton(tooltip:'Remove model',onPressed:disabled?null:remove,icon:const Icon(Icons.delete_outline))]),

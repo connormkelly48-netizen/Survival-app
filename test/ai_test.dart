@@ -1,7 +1,31 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ark_survival/ai_retrieval.dart';
+import 'package:ark_survival/ai_model.dart';
+import 'package:ark_survival/ai_diagnostics.dart';
 
 void main(){
+  test('model catalog uses unique paths, known hashes and safe default',(){
+    expect(aiModels.map((m)=>m.fileName).toSet().length,aiModels.length);
+    expect(modelById('unknown'),compactModel);
+    expect(modelById('balanced'),balancedModel);
+    for(final model in aiModels){
+      expect(model.sha, matches(RegExp(r'^[a-f0-9]{64}$')));
+      expect(model.expectedBytes,inInclusiveRange(model.minBytes,model.maxBytes));
+      expect(model.freeBytes,greaterThan(model.maxBytes));
+    }
+    expect(balancedModel.minRamBytes,greaterThan(compactModel.minRamBytes));
+  });
+  test('benchmark checks expected quantity and citation format',(){
+    expect(benchmarkAnswerPasses('Seven blankets [1].'),isTrue);
+    expect(benchmarkAnswerPasses('7 blankets [1].'),isTrue);
+    expect(benchmarkAnswerPasses('Two blankets [1].'),isFalse);
+    expect(benchmarkAnswerPasses('Seven blankets [2].'),isFalse);
+    expect(benchmarkAnswerPasses('Seven blankets.'),isFalse);
+    expect(formatMiB(1048576),'1 MiB');
+    expect(formatDuration(1250),'1.25 s');
+    expect(thermalLabel(null),'Unavailable');
+  });
+
   test('extracts meaningful search words',(){
     expect(referenceTerms('How does solar power work?'),['solar','power','work']);
     expect(referenceTerms('What is it?'),isEmpty);

@@ -1,5 +1,5 @@
 name: ark_survival
-version: 0.5.0+6
+version: 0.5.1+7
 publish_to: none
 description: Offline-first everyday and emergency toolkit.
 environment:

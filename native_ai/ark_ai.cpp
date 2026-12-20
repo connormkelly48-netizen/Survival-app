@@ -2,6 +2,8 @@
 #include "llama.h"
 #include <algorithm>
 #include <atomic>
+#include <array>
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -11,6 +13,11 @@
 namespace {
 std::atomic<bool> stopped{false};
 std::once_flag initialized;
+std::array<jlong,5> metrics{};
+using Clock=std::chrono::steady_clock;
+jlong millis(Clock::time_point a,Clock::time_point b) {
+    return static_cast<jlong>(std::chrono::duration_cast<std::chrono::milliseconds>(b-a).count());
+}
 bool should_abort(void *) { return stopped.load(); }
 void quiet_log(ggml_log_level, const char *, void *) { /* Never log prompt or generated content. */ }
 std::string bytes(JNIEnv *env, jbyteArray buf) {
@@ -27,10 +34,17 @@ void fail(JNIEnv *env,const char *reason) {
 extern "C" JNIEXPORT void JNICALL
 Java_io_github_connormkelly48netizen_ark_1survival_AiBridge_nativeReset(JNIEnv*,jobject) {
     stopped.store(false);
+    metrics.fill(0);
 }
 extern "C" JNIEXPORT void JNICALL
 Java_io_github_connormkelly48netizen_ark_1survival_AiBridge_nativeCancel(JNIEnv*,jobject) {
     stopped.store(true);
+}
+extern "C" JNIEXPORT jlongArray JNICALL
+Java_io_github_connormkelly48netizen_ark_1survival_AiBridge_nativeMetrics(JNIEnv *env,jobject) {
+    auto result=env->NewLongArray(static_cast<jsize>(metrics.size()));
+    if(result)env->SetLongArrayRegion(result,0,static_cast<jsize>(metrics.size()),metrics.data());
+    return result;
 }
 extern "C" JNIEXPORT jbyteArray JNICALL
 Java_io_github_connormkelly48netizen_ark_1survival_AiBridge_nativeGenerate(JNIEnv *env,jobject,jbyteArray path,jbyteArray input,jint token_limit,jint threads) {
@@ -39,6 +53,7 @@ Java_io_github_connormkelly48netizen_ark_1survival_AiBridge_nativeGenerate(JNIEn
         if(stopped.load())throw std::runtime_error("Generation cancelled.");
         const std::string file=bytes(env,path), prompt=bytes(env,input);
         if(prompt.empty()||prompt.size()>14000)throw std::runtime_error("Prompt too long.");
+        const auto started=Clock::now();
         auto mp=llama_model_default_params();
         mp.n_gpu_layers=0;
         mp.use_mmap=true;
@@ -67,16 +82,22 @@ Java_io_github_connormkelly48netizen_ark_1survival_AiBridge_nativeGenerate(JNIEn
         std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_chain_init(sp),llama_sampler_free);
         if(!sampler)throw std::runtime_error("Cannot initialize sampler.");
         llama_sampler_chain_add(sampler.get(),llama_sampler_init_greedy());
+        metrics[0]=static_cast<jlong>(tokens.size());
+        const auto loaded=Clock::now();
+        metrics[2]=millis(started,loaded);
         for(size_t offset=0;offset<tokens.size();offset+=512) {
             if(stopped.load())throw std::runtime_error("Generation cancelled.");
             int count=static_cast<int>(std::min<size_t>(512,tokens.size()-offset));
             if(llama_decode(ctx.get(),llama_batch_get_one(tokens.data()+offset,count))!=0)
                 throw std::runtime_error(stopped.load()?"Generation cancelled.":"Failed to evaluate reference context.");
         }
+        const auto prefilled=Clock::now();
+        metrics[3]=millis(loaded,prefilled);
         std::string output;
         for(int i=0;i<limit&&!stopped.load();++i) {
             llama_token next=llama_sampler_sample(sampler.get(),ctx.get(),-1);
             if(llama_vocab_is_eog(vocab,next))break;
+            ++metrics[1];
             char piece[256];
             int len=llama_token_to_piece(vocab,next,piece,sizeof(piece),0,false);
             if(len<0) {
@@ -90,6 +111,7 @@ Java_io_github_connormkelly48netizen_ark_1survival_AiBridge_nativeGenerate(JNIEn
             if(i+1<limit&&llama_decode(ctx.get(),llama_batch_get_one(&next,1))!=0)
                 throw std::runtime_error(stopped.load()?"Generation cancelled.":"Generation failed.");
         }
+        metrics[4]=millis(prefilled,Clock::now());
         if(stopped.load())throw std::runtime_error("Generation cancelled.");
         jbyteArray result=env->NewByteArray(static_cast<jsize>(output.size()));
         if(result&&!output.empty())env->SetByteArrayRegion(result,0,static_cast<jsize>(output.size()),reinterpret_cast<const jbyte*>(output.data()));
