@@ -1,0 +1,5 @@
+ARK native inference: llama.cpp, MIT license, pinned upstream tag b6500.
+https://github.com/ggml-org/llama.cpp/tree/b6500
+Optional Qwen2.5-0.5B-Instruct-GGUF weights: Qwen team, Apache-2.0.
+https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
+The weights are not bundled. Downloaded separately at the user's request.

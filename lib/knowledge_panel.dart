@@ -18,6 +18,17 @@ Future<List<Map<String,dynamic>>> knowledgeRows(String method,[Map<String,dynami
   final raw=await knowledgeChannel.invokeListMethod<dynamic>(method,args)??[];
   return raw.map((r)=>Map<String,dynamic>.from(r as Map)).toList();
 }
+Future<void> ensureStarterInstalled() async {
+  final packs=await knowledgeRows('packs');
+  if(packs.any((p)=>p['pack_id']=='ark-start'))return;
+  final asset=await rootBundle.load('assets/knowledge/starter.arkpack');
+  final temp=await getTemporaryDirectory();
+  final file=File('${temp.path}/ark-starter.arkpack');
+  try{
+    await file.writeAsBytes(asset.buffer.asUint8List(asset.offsetInBytes,asset.lengthInBytes),flush:true);
+    await knowledgeChannel.invokeMethod('import',{'path':file.path,'expectedId':'ark-start'});
+  }finally{if(await file.exists())await file.delete();}
+}
 class KnowledgePanel extends StatefulWidget {
   const KnowledgePanel({super.key});
   @override State<KnowledgePanel> createState()=>_KnowledgePanelState();
@@ -33,14 +44,7 @@ class _KnowledgePanelState extends State<KnowledgePanel> {
   @override void dispose(){debounce?.cancel();search.dispose();super.dispose();}
   Future<void> prepare() async{
     try{
-      packs=await knowledgeRows('packs');
-      if(!packs.any((p)=>p['pack_id']=='ark-start')){
-        final asset=await rootBundle.load('assets/knowledge/starter.arkpack');
-        final temp=await getTemporaryDirectory();
-        final file=File('${temp.path}/ark-starter.arkpack');
-        try{await file.writeAsBytes(asset.buffer.asUint8List(asset.offsetInBytes,asset.lengthInBytes),flush:true);await knowledgeChannel.invokeMethod('import',{'path':file.path,'expectedId':'ark-start'});}
-        finally{if(await file.exists())await file.delete();}
-      }
+      await ensureStarterInstalled();
       await refresh();
     }catch(e){if(mounted)setState(()=>message='Could not open library: $e');}
     finally{if(mounted)setState(()=>loading=false);}

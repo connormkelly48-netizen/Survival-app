@@ -44,6 +44,7 @@ class KnowledgeBridge(private val context: Context, messenger: BinaryMessenger) 
                         "categories" -> rows(db.rawQuery("SELECT DISTINCT category FROM articles ORDER BY category", null))
                         "import" -> importPack(db, File(call.argument<String>("path") ?: error("No file.")), call.argument<String>("expectedId"))
                         "search" -> search(db, call.argument<String>("query") ?: "", call.argument<String>("category"), call.argument<String>("pack"), call.argument<Boolean>("saved") ?: false, call.argument<Int>("offset") ?: 0)
+                        "retrieve" -> retrieve(db, call.argument<String>("query") ?: "")
                         "article" -> rows(db.rawQuery("SELECT * FROM articles WHERE id=?",arrayOf((call.argument<Int>("id") ?: -1).toString()))).firstOrNull()
                         "bookmark" -> {
                             val v=ContentValues().apply{put("saved",if(call.argument<Boolean>("saved")==true) 1 else 0)}
@@ -145,6 +146,16 @@ class KnowledgeBridge(private val context: Context, messenger: BinaryMessenger) 
         val where=if(clauses.isEmpty()) "" else "WHERE "+clauses.joinToString(" AND ")
         args.add(offset.coerceIn(0,2000000).toString())
         return rows(db.rawQuery("SELECT a.id,a.title,a.category,a.source,a.pack_id,a.saved,substr(a.body,1,160) AS preview FROM "+from+" "+where+" ORDER BY a.title COLLATE NOCASE,a.id LIMIT 50 OFFSET ?",args.toTypedArray()))
+    }
+    private fun retrieve(db:SQLiteDatabase,query:String):List<Map<String,Any?>> {
+        val terms=Regex("[\\p{L}\\p{N}]+").findAll(query.take(180)).map { it.value.lowercase() }.filter { it.length>=3 }.distinct().take(10).toList()
+        if(terms.isEmpty())return emptyList()
+        val expression=terms.joinToString(" OR "){ it+"*" }
+        val select="SELECT a.id,a.title,a.category,a.source,a.url,a.license,a.revision,a.pack_id,snippet(article_search,'','',' … ',2,64) AS excerpt FROM article_search JOIN articles a ON a.id=article_search.docid WHERE article_search MATCH ? LIMIT 60"
+        // Prioritize records matching all keywords, then fill from partial matches.
+        val exact=rows(db.rawQuery(select,arrayOf(terms.joinToString(" "){it+"*"})))
+        val partial=rows(db.rawQuery(select,arrayOf(expression)))
+        return (exact+partial).distinctBy{it["id"]}.take(80)
     }
     private fun remove(db:SQLiteDatabase,pack:String):Int{
         require(pack!="ark-start") { "The built-in starter pack cannot be removed." }

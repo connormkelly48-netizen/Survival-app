@@ -38,6 +38,17 @@ jobs:
           mkdir -p "$RUNNER_TEMP/ark_project/assets/knowledge"
           cp "$GITHUB_WORKSPACE/knowledge/starter.arkpack" "$RUNNER_TEMP/ark_project/assets/knowledge/"
           sed -i '/<application/i\    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n    <uses-permission android:name="android.permission.INTERNET" />' "$RUNNER_TEMP/ark_project/android/app/src/main/AndroidManifest.xml"
+      - name: Prepare pinned llama.cpp engine
+        run: |
+          CPP="$RUNNER_TEMP/ark_project/android/app/src/main/cpp"
+          mkdir -p "$CPP"
+          cp native_ai/CMakeLists.txt native_ai/ark_ai.cpp "$CPP/"
+          git clone --depth 1 --branch b6500 https://github.com/ggml-org/llama.cpp.git "$CPP/llama.cpp"
+          mkdir -p "$RUNNER_TEMP/ark_project/assets/ai"
+          cp "$CPP/llama.cpp/LICENSE" "$RUNNER_TEMP/ark_project/assets/ai/llama.cpp-LICENSE"
+          cp native_ai/NOTICE.txt "$RUNNER_TEMP/ark_project/assets/ai/NOTICE.txt"
+          # The generated Kotlin Gradle file uses the Android block.
+          sed -i '/^android {/a\    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }' "$RUNNER_TEMP/ark_project/android/app/build.gradle.kts"
       - name: Prepare offline world vectors and map fonts
         working-directory: ${{ runner.temp }}/ark_project
         run: python3 "$GITHUB_WORKSPACE/scripts/prepare_map_assets.py"
@@ -52,7 +63,7 @@ jobs:
           flutter test
       - name: Build test APK
         working-directory: ${{ runner.temp }}/ark_project
-        run: flutter build apk --release
+        run: flutter build apk --release --target-platform android-arm64
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -76,8 +87,8 @@ jobs:
         run: |
           mv release/app-release.apk release/ARK-android-alpha.apk
           (cd release && sha256sum ARK-android-alpha.apk > SHA256SUMS.txt)
-          gh release create "v0.4.0-alpha.${GITHUB_RUN_NUMBER}" \
+          gh release create "v0.5.0-alpha.${GITHUB_RUN_NUMBER}" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "ARK 0.4.0 alpha — build ${GITHUB_RUN_NUMBER}" \
+            --title "ARK 0.5.0 alpha — build ${GITHUB_RUN_NUMBER}" \
             --notes "Experimental Android build. Automated tests passed; not yet verified on physical hardware. Test-signed; export your data before reinstalling. See README for privacy and feature limitations." \
             release/ARK-android-alpha.apk release/SHA256SUMS.txt

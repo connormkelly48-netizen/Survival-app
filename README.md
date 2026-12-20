@@ -2,6 +2,14 @@
 
 An open-source, offline-first Android toolkit for everyday use and infrastructure outages. Flutter keeps future desktop support possible. Android is the only supported target in the alpha series.
 
+## Version 0.5 (alpha) — local AI assistant
+- Open **Offline AI** on the dashboard or Preparedness. It searches installed knowledge packs on the device, ranks matching passages, and offers the full source article, attribution, and revision from each result.
+- Optional CPU-only generative inference uses [llama.cpp b6500](https://github.com/ggml-org/llama.cpp/tree/b6500) and the [Qwen2.5 0.5B Instruct Q4_K_M GGUF](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF) model (about 491 MB, Apache-2.0 weights). Download in ARK or import that exact GGUF. The official file SHA-256 is checked before installation. No model weights are bundled or committed to GitHub.
+- The model receives up to four local reference excerpts and the current question. Each question is independent; no conversational memory or cloud service. The UI lists the actual retrieved sources, and rejects out-of-range numeric citation markers. Citations are not proof that generated statements are correct. A small model can hallucinate; check original sources. No matching evidence means no generated answer.
+- Reference-only mode uses no language model. Obvious safety-sensitive queries automatically use source excerpts instead of generated instructions (keyword-based, not a medical/safety classifier). Existing low-power appearance defaults to reference-only mode; if generation is enabled the token and thread budget are lower. The engine is CPU-only, reloads the model per question to release memory, and stops on request or when the app is backgrounded; cancellation during model loading may not be immediate.
+- The AI model and articles remain device-local for offline use. The download is the only AI-related internet request, and only starts upon user confirmation. Chat history stays in the current screen session and is not uploaded or backed up. Imported articles may be untrustworthy. The assistant does not execute tools or actions.
+- The 0.5 Android APK targets ARM64 only while native inference is being validated. Requires adequate free storage (at least ~650 MB before installation; file-picker caching may require more) and available RAM. Real-device speed, battery drain and model answer quality are not yet measured. The reference-only mode also works without weights.
+
 ## Version 0.4 (alpha) — offline knowledge library
 - Open **Knowledge** from the dashboard or Preparedness. A built-in emergency starter pack (6 sourced articles) is installed locally on first use; three optional ARK packs (12 further articles) can be downloaded from GitHub before losing internet access.
 - SQLite full-text search over titles, categories and article text, offline topic/pack filters, bookmarks, adjustable text size and source/licence information on every article.
@@ -43,13 +51,13 @@ An open-source, offline-first Android toolkit for everyday use and infrastructur
 - JSON backup and restore, using the device's file picker.
 - Dark dashboard and optional black, low-power appearance (not system battery management).
 
-No network service, account or subscription is required for these tools. The app has no AI, communications, media player, system alarms or launcher yet. These are future milestones, not simulated functionality. Do not rely on an untested alpha for emergencies.
+No network service, account or subscription is required for these tools. The app has no communications, media player, system alarms or launcher yet. These are future milestones, not simulated functionality. Do not rely on an untested alpha for emergencies.
 
 ## Android installation
 After a successful GitHub Actions run, check **Releases** for an alpha APK and checksum. Alternatively, open the repository's **Actions** tab, choose the latest successful *Build Android APK* run, and download the **ARK-android-alpha** artifact. Extract its ZIP, then install `app-release.apk` on Android. Android may request permission to install from that source. This test build uses Flutter's generated debug signing configuration, so it is not suitable for production distribution or guaranteed in-place upgrades; export a backup before reinstalling.
 
 ## Build locally (optional)
-Install Flutter 3.32.8, Java 21 and the Android SDK. The workflow generates the platform scaffold reproducibly, overlays the tracked Dart source and runs analysis, tests and a build. To reproduce it: create a temporary Flutter project with `flutter create --platforms=android --org io.github.connormkelly48netizen --project-name ark_survival --no-pub ark_project`, replace that project's `lib`, `test`, `pubspec.yaml` and `analysis_options.yaml` with the repository versions, apply the Android Gradle, SDK, native Kotlin overlay, permission and label configuration from the workflow; copy `knowledge/starter.arkpack` into `assets/knowledge/`, run `python3 /path/to/repository/scripts/prepare_map_assets.py` from the generated project, then `flutter pub get`, `flutter analyze`, `flutter test` and `flutter build apk --release`.
+Install Flutter 3.32.8, Java 21 and the Android SDK. The workflow generates the platform scaffold reproducibly, overlays the tracked Dart source and runs analysis, tests and a build. To reproduce it: create a temporary Flutter project with `flutter create --platforms=android --org io.github.connormkelly48netizen --project-name ark_survival --no-pub ark_project`, replace that project's `lib`, `test`, `pubspec.yaml` and `analysis_options.yaml` with the repository versions, apply the Android Gradle, SDK, native Kotlin overlay, permission and label configuration from the workflow; copy `knowledge/starter.arkpack` into `assets/knowledge/`, run `python3 /path/to/repository/scripts/prepare_map_assets.py` from the generated project, then prepare the pinned native llama.cpp engine and CMake configuration as shown in the workflow; run `flutter pub get`, `flutter analyze`, `flutter test` and `flutter build apk --release --target-platform android-arm64`.
 
 ## Privacy and limitations
 Record data is stored in app-local preferences; imported documents are saved in the app’s local documents directory; it is **not encrypted by ARK**. The emergency profile and exported JSON may contain sensitive information. Do not upload backups, credentials, signing keys or private data to this public repository. Cloud auto-backup is disabled in the generated Android manifest. Device transfers may behave differently by OS/device. Export an independent JSON backup and each library file before uninstalling. The records backup does not include library files. A phone still requires electricity; actual emergency plans need non-digital alternatives.
@@ -58,7 +66,7 @@ Record data is stored in app-local preferences; imported documents are saved in 
 1. Test on real Android hardware, add secure storage and durable release signing.
 2. Everyday tools (calendar, PDF/text reader, scientific calculator, clock) — implemented in 0.2; physical-device verification pending.
 3. World vector maps and offline navigation — implemented in 0.3/0.3.1; physical-device verification pending. Offline knowledge packs implemented in 0.4; complete real-device verification pending.
-4. Offline knowledge packs — implemented in 0.4; local AI with source-grounded answers follows.
+4. Offline knowledge packs implemented in 0.4; local AI with source retrieval in 0.5 (physical-device verification pending).
 5. Peer-to-peer communication, reliable backups and Windows support.
 
 MIT licensed. See LICENSE. Dependencies have their own licences.

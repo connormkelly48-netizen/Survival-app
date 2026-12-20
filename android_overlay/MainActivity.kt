@@ -18,6 +18,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
     private val channel = "ark/navigation"
+    private var aiBridge: AiBridge? = null
     private lateinit var lm: LocationManager
     private lateinit var sm: SensorManager
     private var fix: Location? = null
@@ -29,6 +30,7 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         KnowledgeBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        aiBridge = AiBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channel).setMethodCallHandler { call, result ->
@@ -83,7 +85,7 @@ class MainActivity : FlutterActivity(), SensorEventListener, LocationListener {
         if (code == 901) startSensors()
     }
     override fun onResume() { super.onResume(); if (::lm.isInitialized && requested) startSensors() }
-    override fun onPause() { if (::lm.isInitialized) stopSensors(); super.onPause() }
+    override fun onPause() { aiBridge?.stop(); if (::lm.isInitialized) stopSensors(); super.onPause() }
     override fun onLocationChanged(location: Location) { fix = location }
     override fun onProviderEnabled(provider: String) { if (requested) startSensors() }
     override fun onProviderDisabled(provider: String) { fix = null }
